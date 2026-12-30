@@ -17,9 +17,7 @@
 ![Realtime](https://img.shields.io/badge/Realtime-WebRTC-333333?logo=webrtc&logoColor=white)
 
 ## Demo
-<video src="Demo.mp4" controls width="600"></video>
-
-[▶️ Watch the demo](Demo.mp4)
+https://github.com/radwaelreedy/Egyptian-supermarket-voice-agent/blob/main/Demo.mp4
 
 ## Features
 
