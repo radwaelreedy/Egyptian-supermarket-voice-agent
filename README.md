@@ -13,8 +13,6 @@
 ![Embeddings](https://img.shields.io/badge/Embeddings-BAAI%2Fbge--m3-FFD21E?logo=huggingface&logoColor=black)
 ![Vector store](https://img.shields.io/badge/Vector_Store-Qdrant-DC244C?logo=qdrant&logoColor=white)
 ![PDF](https://img.shields.io/badge/PDF-pdfplumber-8A8A8A)
-![Web UI](https://img.shields.io/badge/Web_UI-HTML_%7C_CSS_%7C_JavaScript-E34F26?logo=html5&logoColor=white)
-![Realtime](https://img.shields.io/badge/Realtime-WebRTC-333333?logo=webrtc&logoColor=white)
 
 ## Demo
 https://github.com/user-attachments/assets/ef28a88d-2006-4b16-9c47-d56543421d62
