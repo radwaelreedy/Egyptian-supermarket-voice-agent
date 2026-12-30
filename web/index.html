@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساعد السوبر ماركت</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Lalezar&display=swap" rel="stylesheet">
+<style>
+:root{--shelf:#0e5138;--tag:#ffd23f;--paper:#fffef8;--ink:#17211c;--red:#c8372d}
+*{box-sizing:border-box;margin:0}
+body{background:var(--shelf);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px;gap:16px}
+h1{font-family:Lalezar,Cairo,sans-serif;font-weight:400;font-size:2.4rem;color:var(--tag)}
+#status{color:var(--paper);min-height:1.6em}
+#receipt{flex:1;width:min(440px,100%);overflow-y:auto;background:var(--paper);padding:20px;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+.line{padding:10px 0;border-bottom:2px dashed #cfd3c8;line-height:1.8}
+.line b{display:block;font-size:.85rem;color:var(--shelf)}
+.line.me b{color:var(--red)}
+#empty{color:#66706a;text-align:center;margin-top:30%}
+.bar{display:flex;gap:10px}
+button{font:700 1.1rem Cairo,sans-serif;border:0;border-radius:8px;padding:12px 28px;cursor:pointer;background:var(--tag);color:var(--ink)}
+button.end{background:var(--red);color:#fff}
+button.quiet{background:var(--paper)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.6;cursor:wait}
+</style>
+</head>
+<body>
+<h1>اسأل عن أي سعر</h1>
+<p id="status" role="status">دوس «ابدأ المكالمة» واتكلم</p>
+<main id="receipt" aria-live="polite"><p id="empty">جرّب تقول: «كيلو الرز بكام؟»</p></main>
+<div class="bar">
+  <button id="call">ابدأ المكالمة</button>
+  <button id="mute" class="quiet" hidden>اقفل المايك</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.0/dist/livekit-client.umd.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const call = $('call'), mute = $('mute'), receipt = $('receipt'), statusText = $('status');
+const states = {initializing:'المساعد بيجهز…', listening:'سامعك، اتكلم', thinking:'بيدوّر على السعر…', speaking:'المساعد بيتكلم'};
+const lines = new Map();
+let room = null;
+
+function show(id, mine, text) {
+  $('empty')?.remove();
+  let el = lines.get(id);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'line' + (mine ? ' me' : '');
+    el.append(document.createElement('b'), document.createElement('span'));
+    el.firstChild.textContent = mine ? 'إنت' : 'المساعد';
+    receipt.append(el);
+    lines.set(id, el);
+  }
+  el.lastChild.textContent = text;
+  receipt.scrollTop = receipt.scrollHeight;
+}
+
+function reset(message) {
+  room = null;
+  call.textContent = 'ابدأ المكالمة';
+  call.className = '';
+  call.disabled = false;
+  mute.hidden = true;
+  statusText.textContent = message;
+  document.querySelectorAll('audio').forEach(a => a.remove());
+}
+
+async function start() {
+  call.disabled = true;
+  statusText.textContent = 'بيتصل…';
+  try {
+    const {url, token} = await (await fetch('/token')).json();
+    const {Room, RoomEvent, Track} = LivekitClient;
+    room = new Room();
+
+    room.on(RoomEvent.TrackSubscribed, track => {
+      if (track.kind === Track.Kind.Audio) document.body.append(track.attach());
+    });
+    room.on(RoomEvent.ParticipantAttributesChanged, (changed, p) => {
+      const s = p.attributes['lk.agent.state'];
+      if (states[s]) statusText.textContent = states[s];
+    });
+    room.on(RoomEvent.Disconnected, () => reset('المكالمة خلصت'));
+    room.registerTextStreamHandler('lk.transcription', async (reader, who) => {
+      const id = reader.info.attributes?.['lk.segment_id'] || reader.info.id;
+      const mine = who.identity === room.localParticipant.identity;
+      let text = '';
+      for await (const chunk of reader) { text += chunk; show(id, mine, text); }
+    });
+
+    await room.connect(url, token);
+    await room.startAudio();
+    await room.localParticipant.setMicrophoneEnabled(true);
+    call.textContent = 'اقفل المكالمة';
+    call.className = 'end';
+    call.disabled = false;
+    mute.hidden = false;
+    mute.textContent = 'اقفل المايك';
+    statusText.textContent = 'مستني المساعد يدخل…';
+  } catch (e) {
+    console.error(e);
+    await room?.disconnect();
+    reset('ما قدرتش أتصل. اتأكد إن السيرفر والـ agent شغالين وإن المايك مسموح.');
+  }
+}
+
+call.onclick = () => room ? room.disconnect() : start();
+mute.onclick = async () => {
+  const on = room.localParticipant.isMicrophoneEnabled;
+  await room.localParticipant.setMicrophoneEnabled(!on);
+  mute.textContent = on ? 'افتح المايك' : 'اقفل المايك';
+};
+</script>
+</body>
+</html>
